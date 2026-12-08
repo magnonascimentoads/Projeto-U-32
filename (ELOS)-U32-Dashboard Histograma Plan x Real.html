@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histograma Parada U-32</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de planejamento de parada, direto e técnico, como um painel de obra.
+   IDEA: o histograma de mobilização impresso na parede do canteiro, com as fases da parada em faixas.
+   PICTURE: quadro resumo Orçado x Plan x Real e histograma sobre as faixas de fase, com a linha de corte.
+   COLOUR and TYPE: azul-marinho ELOS #1C283A dominante, vermelho ELOS como acento; Barlow Condensed nos números.
+   LAYOUT: faixa de marca no topo, achado + indicadores, filtros, gráfico principal largo, curva S, tabelas. */
+:root{color-scheme:dark;--bg:#111a27;--band:#1c283a;--panel:#18233a;--line:#2a3851;--ink:#eef2f7;--mute:#9aa8bd;--red:#e3101e;
+--o:#4C9BF5;--p:#F0424D;--r:#1FB59A}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);position:relative;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#6e1418,#a3141d 55%,#e3101e) 1}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hd img{height:44px;width:auto}
+.meta{color:var(--mute);font-size:14px;text-align:right}
+h1{font:600 clamp(28px,4vw,44px)/1.08 'Barlow Condensed',sans-serif;margin:18px 0 8px;text-wrap:balance;max-width:34ch}
+.lede{color:#c9d3e1;max-width:70ch;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:24px}
+.k{background:var(--panel);padding:14px 16px}
+.k b{display:block;font:600 clamp(26px,3vw,34px)/1.1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k span{color:var(--mute);font-size:14px}
+.k small{display:block;color:var(--mute);font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:4px 0 16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;color:var(--mute);border:0;padding:0 14px;min-height:40px;font:500 15px Barlow,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px;font:16px Barlow,sans-serif;max-width:100%}
+button:focus-visible,select:focus-visible,th:focus-visible,tr:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 10px;margin-bottom:20px}
+.card h2{font:600 22px/1.2 'Barlow Condensed',sans-serif;margin:0 0 2px}
+.card p.s{color:var(--mute);margin:0 0 10px;font-size:14px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-bottom:6px}
+.leg label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+.leg input{accent-color:var(--red);width:16px;height:16px}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px}
+.fig{position:relative;min-height:380px}.fig.sm{min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;min-width:170px;opacity:0;transition:opacity .1s;z-index:3}
+.tip b{font-size:14px}.tip .rw{display:flex;justify-content:space-between;gap:12px}
+.tip .rw span:last-child{font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:500;cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td{font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}tbody tr:hover{background:#1f2c45}tr.sel{background:#2a1a24}
+.bar{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--o);vertical-align:middle}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.note{color:var(--mute);font-size:13px}
+.qr td,.qr th{text-align:right}.qr th:first-child,.qr td:first-child{text-align:left}
+.qr td:first-child{white-space:nowrap}.qr tr.dl td{color:var(--mute);font-size:13px}.qr thead tr:first-child th{border-bottom:0;color:var(--ink);font-weight:600;text-align:center;padding-bottom:0}
+.up{color:#ff8a92;font-weight:600}.dn{color:#7fd6c2}
+.flag{display:inline-block;font-size:12px;font-weight:600;color:#fff;background:#a3141d;border-radius:4px;padding:0 6px;margin-left:6px;white-space:nowrap}
+tr.over td:first-child{box-shadow:inset 3px 0 0 #e3101e}
+.alert{border-color:#6e1418;background:linear-gradient(90deg,#2a1520,var(--panel) 60%)}
+.alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:4px 0 8px}
+.ai{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#141e31;cursor:pointer}
+.ai b{display:block;font-size:15px}.ai>span{color:var(--mute);font-size:13px;display:block}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.hide-sm{display:none}.meta{text-align:left}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="hd"><img alt="ELOS Engenharia" src="data:image/png;base64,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"><div class="meta">Parada 2027 · Unidade 32 · Torres e Vasos<br>Histograma executivo · Rev.01 de 01/11/2026</div></div>
+  <h1 id="title">Histograma de mobilização da Parada U-32</h1>
+  <p class="lede" id="lede"></p>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="ctl" role="group" aria-label="Filtros">
+    <div class="seg" id="fTipo"><button data-v="ALL" aria-pressed="true">Todos</button><button data-v="MOI">MOI</button><button data-v="MOD">MOD</button></div>
+    <select id="fFunc" aria-label="Função"></select>
+    <div class="seg" id="fMet"><button data-v="ef" aria-pressed="true">Efetivo</button><button data-v="hh">Hh</button></div>
+    <div class="seg" id="fGr"><button data-v="d">Diário</button><button data-v="w" aria-pressed="true">Semanal</button></div>
+  </div>
+
+  <section class="card">
+    <h2>Quadro resumo: Orçado x Planejado x Real</h2>
+    <p class="s" id="qrs">Efetivo é o pico diário de pessoas; Hh é a soma no período. Real conta até a data de corte. Responde aos filtros acima.</p>
+    <div class="scroll"><table class="qr" id="tQr"></table></div>
+  </section>
+
+  <section class="card alert" id="alertBox">
+    <h2 id="alT">Funções com Plan acima do orçado</h2>
+    <p class="s">Função sinalizada quando o pico de efetivo ou o Hh planejado passa do orçado. Clique para filtrar o painel.</p>
+    <div class="alist" id="alL"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="h1t">Histograma Orçado x Plan x Real</h2>
+    <p class="s" id="h1s"></p>
+    <div class="leg">
+      <label><input type="checkbox" data-s="o" checked><span class="sw" style="background:var(--o)"></span>Orçado (barras)</label>
+      <label><input type="checkbox" data-s="p" checked><span class="sw" style="background:var(--p);height:3px"></span>Plan</label>
+      <label><input type="checkbox" data-s="r" checked><span class="sw" style="background:var(--r);height:3px"></span>Real (até o corte)</label>
+    </div>
+    <div class="fig" id="f1"><svg id="s1" role="img" aria-label="Histograma por período"></svg><div class="tip" id="t1"></div></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Curva S de Hh acumulado</h2>
+      <p class="s">Homem-hora acumulado no período, conforme filtros acima.</p>
+      <div class="fig sm" id="f2"><svg id="s2" role="img" aria-label="Curva S de Hh acumulado"></svg><div class="tip" id="t2"></div></div>
+    </section>
+    <section class="card">
+      <h2>Por fase da parada</h2>
+      <p class="s">Pico de efetivo e Hh em cada fase das premissas.</p>
+      <div class="scroll"><table id="tPh"></table></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Por mês</h2>
+    <p class="s">Hh somado e pico diário de efetivo em cada mês.</p>
+    <div class="scroll"><table id="tMo"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Por função</h2>
+    <p class="s">Linhas com <span class="flag">▲ acima</span> têm Plan maior que o orçado. Clique em uma linha para filtrar o painel por aquela função; clique de novo para limpar. Clique no cabeçalho para ordenar.</p>
+    <div class="scroll"><table id="tFn"></table></div>
+  </section>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  Fonte: planilha “(ELOS)-U32-Histograma Executivo Rev00”, abas Histograma PLANxREAL e Histograma Hh (revisão 01 de 01/11/2026). Hh = efetivo × h/h por dia da fase (8,8 h; 11 h nas fases de parada). Data de corte = último dia com Real lançado. Na visão semanal, o efetivo é o pico diário da semana e o Hh é a soma da semana.
+</div></footer>
+
+<script>
+{
+const D={"start":"2026-11-11","n":234,"hpd":[[8.8,138],[11,54],[8.8,42]],"phases":[["Antes da mobilização","2026-11-11","2027-01-03"],["Mobilização","2027-01-04","2027-01-14"],["Planejamento","2027-01-15","2027-01-27"],["Pré-parada","2027-01-28","2027-03-28"],["Parada operacional","2027-03-29","2027-04-04"],["Parada de manutenção","2027-04-05","2027-05-14"],["Comissionamento e startup","2027-05-15","2027-05-21"],["Pós-parada","2027-05-22","2027-07-20"]],"funcs":[{"f":"ENGENHEIRO PREPOSTO DA OBRA","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,4],[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,210]]},{"f":"SUPERVISOR DE PLANEJAMENTO","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,4],[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[1,3],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,210]]},{"f":"TÉCNICO DE PLANEJAMENTO","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,5],[1,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,5],[2,2],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,5],[0,2],[4,6],[0,1],[3,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"AUX. TÉCNICO DE PLANEJAMENTO","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,5],[2,2],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,5],[0,2],[4,6],[0,1],[3,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"TEC. MATERIAIS","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,5],[1,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,5],[1,2],[3,6],[0,1],[2,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"AUX. DE MATERIAIS","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,5],[1,2],[3,6],[0,1],[2,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"SUP. CONTROLE DE QUALIDADE","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"INSPETOR DE SOLDA","t":"MOI","o":[[0,131],[2,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,131],[1,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,27]],"r":[[0,234]]},{"f":"INSPETOR DE EQUIPAMENTO/SOLDA","t":"MOI","o":[[0,131],[12,5],[0,2],[12,5],[0,2],[12,6],[2,1],[12,6],[2,1],[12,6],[2,1],[12,6],[2,1],[12,6],[2,1],[12,5],[2,2],[6,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,131],[6,3],[12,2],[0,2],[12,5],[0,2],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,5],[0,2],[4,6],[0,1],[1,6],[0,34]],"r":[[0,234]]},{"f":"INSPETOR DE LP / PM","t":"MOI","o":[[0,131],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"p":[[0,131],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"r":[[0,234]]},{"f":"TEC. DOCUMENTAÇÃO","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"INSPETOR DE US","t":"MOI","o":[[0,131],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"p":[[0,131],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"r":[[0,234]]},{"f":"ENGENHEIRO DE CAMPO","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,61],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,5],[2,2],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,21]],"r":[[0,234]]},{"f":"SUPERVISOR DE ANDAIME","t":"MOI","o":[[0,131],[2,5],[0,2],[2,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,41]],"p":[[0,234]],"r":[[0,234]]},{"f":"SUPERVISOR DE CALDEIRARIA","t":"MOI","o":[[0,131],[9,5],[0,2],[9,5],[0,2],[9,6],[2,1],[9,6],[2,1],[9,6],[2,1],[9,6],[2,1],[9,6],[2,1],[9,5],[2,2],[6,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,26],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[9,5],[0,5],[9,2],[0,2],[9,5],[0,2],[9,5],[0,2],[9,5],[0,2],[9,5],[0,2],[9,5],[0,2],[9,5],[0,2],[9,5],[0,2],[9,6],[0,1],[9,6],[0,1],[9,6],[0,1],[9,6],[0,1],[9,6],[0,1],[9,5],[0,2],[4,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"ENGENHEIRO DE SEGURANÇA","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,41]],"r":[[0,234]]},{"f":"TEC. SEGURANÇA PLENO","t":"MOI","o":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,6],[0,1],[4,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"TEC. SEGURANÇA JUNIOR","t":"MOI","o":[[0,131],[4,5],[0,2],[4,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[2,6],[0,41]],"p":[[0,131],[4,5],[0,2],[4,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[2,6],[0,41]],"r":[[0,234]]},{"f":"AUXILIAR DE SMS","t":"MOI","o":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,41]],"p":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,41]],"r":[[0,234]]},{"f":"OBSERVADOR DE SEGURANÇA","t":"MOI","o":[[0,131],[26,5],[0,2],[26,5],[0,2],[26,6],[6,1],[26,6],[6,1],[26,6],[6,1],[26,6],[6,1],[26,6],[6,1],[26,5],[6,2],[14,6],[0,41]],"p":[[0,234]],"r":[[0,234]]},{"f":"ASSIST. ADMINISTRATIVO / ASSIST. SOCIAL","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[3,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[3,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"AUX. ADMINISTRATIVO","t":"MOI","o":[[0,131],[3,5],[0,2],[3,5],[0,2],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,5],[1,2],[3,6],[0,41]],"p":[[0,131],[3,5],[0,2],[3,5],[0,2],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,6],[1,1],[3,5],[1,2],[3,6],[0,41]],"r":[[0,234]]},{"f":"MOTORISTA","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,5],[1,2],[2,6],[0,41]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,5],[1,2],[2,6],[0,41]],"r":[[0,234]]},{"f":"OP. MUNCK","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[4,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[4,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"AUXILIAR DE ALMOXARIFE","t":"MOI","o":[[0,131],[5,5],[0,2],[5,5],[0,2],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,5],[1,2],[5,6],[0,1],[3,6],[0,1],[3,3],[2,3],[0,1],[2,5],[0,21]],"p":[[0,131],[5,5],[0,2],[5,5],[0,2],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,6],[1,1],[5,5],[1,2],[5,6],[0,1],[3,6],[0,1],[3,3],[2,3],[0,1],[2,5],[0,21]],"r":[[0,234]]},{"f":"ALMOXARIFE","t":"MOI","o":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,5],[1,2],[2,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"p":[[0,82],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,6],[1,1],[2,5],[1,2],[2,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"FERRAMENTEIRO","t":"MOI","o":[[0,82],[3,5],[0,5],[3,2],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[4,6],[0,1],[4,6],[0,1],[4,3],[2,3],[0,1],[2,5],[0,21]],"p":[[0,82],[3,5],[0,5],[3,2],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[4,6],[0,1],[4,6],[0,1],[4,3],[2,3],[0,1],[2,5],[0,21]],"r":[[0,234]]},{"f":"ENCARREGADO DE CALDEIRARIA","t":"MOD","o":[[0,110],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[5,5],[0,2],[5,5],[0,2],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,5],[6,2],[17,6],[0,1],[3,6],[0,1],[3,3],[1,3],[0,1],[1,5],[0,21]],"p":[[0,54],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,5],[3,2],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[5,5],[0,2],[5,5],[0,2],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,6],[6,1],[23,5],[6,2],[17,6],[0,1],[3,6],[0,1],[3,3],[1,3],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"CALDEIREIRO","t":"MOD","o":[[0,110],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[40,5],[0,2],[40,5],[0,2],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,5],[48,2],[128,6],[0,1],[24,6],[0,1],[24,3],[8,3],[0,1],[8,5],[0,21]],"p":[[0,54],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[24,5],[0,5],[24,2],[0,2],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[24,5],[0,2],[40,5],[0,2],[40,5],[0,2],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,6],[48,1],[172,5],[48,2],[128,6],[0,1],[24,6],[0,1],[24,3],[8,3],[0,1],[8,5],[0,21]],"r":[[0,234]]},{"f":"CALDEIREIRO ABRAMAN / IRATA","t":"MOD","o":[[0,131],[8,5],[0,2],[8,5],[0,2],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,5],[0,2],[8,6],[0,41]],"p":[[0,131],[8,5],[0,2],[8,5],[0,2],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,6],[0,1],[8,5],[0,2],[8,6],[0,41]],"r":[[0,234]]},{"f":"ENCARREGADO DE SOLDA","t":"MOD","o":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"p":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,6],[0,1],[2,5],[0,2],[2,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"r":[[0,234]]},{"f":"SOLDADOR TIG / ER","t":"MOD","o":[[0,110],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,5],[0,2],[6,6],[0,1],[4,6],[0,1],[4,3],[1,3],[0,1],[1,5],[0,21]],"p":[[0,54],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,5],[0,5],[1,2],[0,2],[1,5],[0,2],[1,5],[0,2],[1,1],[3,4],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[3,5],[0,2],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,6],[0,1],[12,5],[0,2],[6,6],[0,1],[4,6],[0,1],[4,3],[1,3],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"ENCARREGADO DE ANDAIME","t":"MOD","o":[[0,131],[6,5],[0,2],[6,5],[0,2],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,5],[0,2],[6,6],[0,41]],"p":[[0,131],[6,5],[0,2],[6,5],[0,2],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,6],[0,1],[6,5],[0,2],[6,6],[0,41]],"r":[[0,234]]},{"f":"MONTADOR DE ANDAIME","t":"MOD","o":[[0,131],[72,5],[0,2],[72,5],[0,2],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,5],[0,2],[72,6],[0,41]],"p":[[0,131],[72,5],[0,2],[72,5],[0,2],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,6],[0,1],[72,5],[0,2],[72,6],[0,41]],"r":[[0,234]]},{"f":"ENCARREGADO DE COMPLEMENTAR","t":"MOD","o":[[0,131],[1,5],[0,2],[1,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"p":[[0,131],[1,5],[0,2],[1,5],[0,2],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,6],[0,1],[3,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"r":[[0,234]]},{"f":"AUXILIAR DE SERVIÇOS GERAIS","t":"MOD","o":[[0,131],[8,5],[0,2],[8,5],[0,2],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,5],[0,2],[8,6],[0,1],[4,6],[0,1],[4,3],[0,30]],"p":[[0,131],[8,5],[0,2],[8,5],[0,2],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,6],[0,1],[24,5],[0,2],[8,6],[0,1],[4,6],[0,1],[4,3],[0,30]],"r":[[0,234]]},{"f":"ENCARREGADO DE ELÉTRICA","t":"MOD","o":[[0,131],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"p":[[0,124],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,6],[0,1],[1,5],[0,2],[1,6],[0,1],[1,6],[0,1],[1,3],[0,30]],"r":[[0,234]]},{"f":"ELETRICISTA MANUTENÇÃO","t":"MOD","o":[[0,131],[2,5],[0,2],[2,5],[0,2],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,5],[1,2],[3,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"p":[[0,124],[2,5],[0,2],[2,5],[0,2],[2,5],[0,2],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,6],[1,1],[6,5],[1,2],[3,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"r":[[0,234]]},{"f":"SINALEIROS","t":"MOD","o":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[2,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"p":[[0,110],[1,5],[0,2],[1,5],[0,2],[1,5],[0,2],[4,5],[0,2],[4,5],[0,2],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,6],[1,1],[4,5],[1,2],[2,6],[0,1],[2,6],[0,1],[2,3],[1,3],[0,1],[1,5],[0,21]],"r":[[0,234]]}]};
+const N=D.n, ONE=864e5;
+const unr=a=>a.flatMap(([v,n])=>Array(n).fill(v));
+const hpd=unr(D.hpd);
+const F=D.funcs.map((f,i)=>({i,f:f.f,t:f.t,o:unr(f.o),p:unr(f.p),r:unr(f.r)}));
+const [y0,m0,d0]=D.start.split('-').map(Number);
+const dt=i=>new Date(y0,m0-1,d0+i);
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const fd=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+const fds=d=>String(d.getDate()).padStart(2,'0')+'/'+MES[d.getMonth()];
+const nf=(v,dg=0)=>v==null?'–':v.toLocaleString('pt-BR',{minimumFractionDigits:dg,maximumFractionDigits:dg});
+const pf=v=>v==null||!isFinite(v)?'–':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dIdx=s=>{const[a,b,c]=s.split('-').map(Number);return Math.round((new Date(a,b-1,c)-dt(0))/ONE)};
+const PH=D.phases.map(([n,a,b])=>({n,a:Math.max(0,dIdx(a)),b:Math.min(N-1,dIdx(b))})).filter(p=>p.a<=p.b);
+const phaseOf=i=>PH.find(p=>i>=p.a&&i<=p.b)?.n||'';
+let cut=-1;F.forEach(f=>f.r.forEach((v,i)=>{if(v>0&&i>cut)cut=i}));
+// semanas (segunda a domingo)
+const wk=[];for(let i=0;i<N;i++){const d=dt(i);if(!wk.length||d.getDay()===1)wk.push({a:i,b:i});else wk[wk.length-1].b=i}
+const S={tipo:'ALL',func:-1,met:'ef',gr:'w',show:{o:1,p:1,r:1},sort:{k:'dh',d:-1}};
+const sel=()=>F.filter(f=>(S.func<0||f.i===S.func)&&(S.tipo==='ALL'||f.t===S.tipo));
+function agg(fs){const z=()=>new Array(N).fill(0);const o=z(),p=z(),r=z();
+  fs.forEach(f=>{for(let i=0;i<N;i++){o[i]+=f.o[i];p[i]+=f.p[i];r[i]+=f.r[i]}});
+  const h=a=>a.map((v,i)=>v*hpd[i]);return{o,p,r,ho:h(o),hp:h(p),hr:h(r)}}
+const sum=(a,x=0,y=a.length-1)=>{let s=0;for(let i=x;i<=y;i++)s+=a[i];return s};
+const mx=(a,x=0,y=a.length-1)=>{let m=0,k=x;for(let i=x;i<=y;i++)if(a[i]>m){m=a[i];k=i}return[m,k]};
+
+const $=id=>document.getElementById(id);
+const H=a=>a.map((v,i)=>v*hpd[i]);
+const FS=F.map(f=>{const ho=sum(H(f.o)),hp=sum(H(f.p)),hpc=cut>=0?sum(H(f.p),0,cut):0,hr=cut>=0?sum(H(f.r),0,cut):0,po=Math.max(...f.o),pp=Math.max(...f.p);
+  return{...f,po,pp,dp:pp-po,ho,hp,dh:hp-ho,hpc,hr,ad:hpc?hr/hpc:-1,over:pp>po||hp>ho+0.05}});
+const sg=(v,dg=0)=>(v>0?'+':'')+nf(v,dg);
+function kpis(A){
+  const [po,pi]=mx(A.o),[pp,ppi]=mx(A.p),Ho=sum(A.ho),Hp=sum(A.hp),Hr=cut>=0?sum(A.hr,0,cut):0,Hpc=cut>=0?sum(A.hp,0,cut):0;
+  const fs=sel(),ov=FS.filter(f=>f.over&&fs.some(x=>x.i===f.i)).length;
+  $('kpis').innerHTML=[
+    [nf(po),'Pico de efetivo orçado',po?`em ${fd(dt(pi))}`:'sem orçado no filtro'],
+    [nf(pp),'Pico de efetivo planejado',pp?`${sg(pp-po)} vs orçado · em ${fd(dt(ppi))}`:'sem Plan no filtro'],
+    [nf(Ho),'Hh orçado total','soma diária efetivo × h/h'],
+    [nf(Hp),'Hh planejado total',`${sg(Hp-Ho)} Hh (${pf(Ho?Hp/Ho:null)} do orçado)`],
+    [nf(Hr,1),'Hh real até o corte',`aderência ${pf(Hpc?Hr/Hpc:null)} · plan ${nf(Hpc,1)} Hh`],
+    [`${ov}`,'Funções acima do orçado',`de ${fs.length} no filtro · corte ${cut>=0?fd(dt(cut)):'–'}`]
+  ].map(([b,s,m])=>`<div class="k"><b>${esc(b)}</b><span>${esc(s)}</span><small>${esc(m)}</small></div>`).join('');
+}
+function resumo(){
+  const fs=sel(),g=t=>agg(fs.filter(f=>f.t===t)),A=agg(fs),M=g('MOI'),D2=g('MOD'),c=cut;
+  const pk=(X,k,lim)=>mx(X[k],0,lim??N-1)[0],hh=(X,k,lim)=>sum(X[k],0,lim??N-1);
+  const rows=[['Orçado','o','ho'],['Planejado','p','hp'],['Real até o corte','r','hr',c]].map(([n,k,h,lim])=>{
+    if(lim!=null&&lim<0)return[n,0,0,0,0,0,0];return[n,pk(M,k,lim),pk(D2,k,lim),pk(A,k,lim),hh(M,h,lim),hh(D2,h,lim),hh(A,h,lim)]});
+  const dlt=['Planejado − Orçado',...rows[1].slice(1).map((v,j)=>v-rows[0][j+1])];
+  const pc=['Real ÷ Plan até o corte',null,null,null,...[M,D2,A].map(X=>{const p=c>=0?sum(X.hp,0,c):0;return p?hh(X,'hr',c)/p:null})];
+  const cell=(v,j,kind)=>kind==='d'?`<td class="${v>0.05?'up':v<-0.05?'dn':''}">${v>0.05?'▲ ':v<-0.05?'▼ ':''}${sg(v,j>2?1:0)}</td>`:kind==='p'?`<td>${v==null?'':pf(v)}</td>`:`<td>${nf(v,j>2&&v%1?1:0)}</td>`;
+  $('tQr').innerHTML=`<thead><tr><th></th><th colspan="3">Efetivo (pico de pessoas/dia)</th><th colspan="3">Homem-hora (Hh)</th></tr><tr><th>Cenário</th><th>MOI</th><th>MOD</th><th>Total</th><th>MOI</th><th>MOD</th><th>Total</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td><span class="sw" style="background:var(--${{Orçado:'o',Planejado:'p'}[r[0]]||'r'})"></span> ${r[0]}</td>${r.slice(1).map((v,j)=>cell(v,j)).join('')}</tr>`).join('')+
+    `<tr style="font-weight:600"><td>${dlt[0]}</td>${dlt.slice(1).map((v,j)=>cell(v,j,'d')).join('')}</tr><tr class="dl"><td>${pc[0]}</td>${pc.slice(1).map((v,j)=>cell(v,j,'p')).join('')}</tr></tbody>`;
+  const ov=FS.filter(f=>f.over&&(S.tipo==='ALL'||f.t===S.tipo)).sort((a,b)=>b.dh-a.dh);
+  $('alT').textContent=ov.length?`${ov.length} função(ões) com Plan acima do orçado`:'Nenhuma função com Plan acima do orçado';
+  $('alL').innerHTML=ov.map(f=>`<div class="ai" tabindex="0" data-i="${f.i}"><b>${esc(f.f)} <span class="tag" style="display:inline">${esc(f.t)}</span></b><span>Efetivo: orçado ${nf(f.po)} · plan ${nf(f.pp)} <span class="${f.dp>0?'up':''}">(${sg(f.dp)})</span></span><span>Hh: orçado ${nf(f.ho,1)} · plan ${nf(f.hp,1)} <span class="${f.dh>0.05?'up':''}">(${sg(f.dh,1)})</span></span></div>`).join('')||'<span class="note">Todas as funções estão dentro do orçado em efetivo e Hh.</span>';
+}
+function series(A){
+  const ef=S.met==='ef',src=ef?[A.o,A.p,A.r]:[A.ho,A.hp,A.hr];
+  if(S.gr==='d')return{lab:i=>fd(dt(i)),bins:Array.from({length:N},(_,i)=>({a:i,b:i,o:src[0][i],p:src[1][i],r:i<=cut?src[2][i]:null}))};
+  const f=ef?mx:(a,x,y)=>[sum(a,x,y)];
+  return{bins:wk.map(w=>({a:w.a,b:w.b,o:f(src[0],w.a,w.b)[0],p:f(src[1],w.a,w.b)[0],r:w.a<=cut?f(src[2],w.a,Math.min(w.b,cut))[0]:null}))};
+}
+function nice(v,k=5){if(v<=0)return k;const s=v/k,e=10**Math.floor(Math.log10(s)),m=s/e;return(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e*k}
+const NS='http://www.w3.org/2000/svg';
+function hist(){
+  const svg=$('s1'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const A=agg(sel()),{bins}=series(A),sm=W<520;
+  const L=sm?36:52,R=10,T=34,B=26,pw=W-L-R,ph=H-T-B;
+  const vmax=nice(Math.max(1,...bins.map(b=>Math.max(S.show.o?b.o:0,S.show.p?b.p:0,S.show.r?(b.r||0):0)))*1.05);
+  const x=i=>L+i/N*pw,y=v=>T+ph-v/vmax*ph;
+  let g='';
+  // fases
+  PH.forEach((p,k)=>{const xa=x(p.a),xb=x(p.b+1),w=xb-xa;g+=`<rect x="${xa}" y="${T-24}" width="${w}" height="${ph+24}" fill="${k%2?'#ffffff':'#ffffff'}" opacity="${k%2?0.025:0.055}"/>`;
+    const lab=p.n;const fits=lab.length*6.6<w-6;if(fits)g+=`<text x="${xa+4}" y="${T-9}" font-size="12" fill="#9aa8bd">${esc(lab)}</text>`;});
+  const tk=5;for(let j=0;j<=tk;j++){const v=vmax*j/tk;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3851"/>`;g+=`<text x="${L-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="#9aa8bd">${nf(v)}</text>`}
+  // meses no eixo x
+  for(let i=0;i<N;i++){const d=dt(i);if(d.getDate()===1||i===0){g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T+ph}" y2="${T+ph+5}" stroke="#56667f"/>`;if(!sm||d.getMonth()%2===0)g+=`<text x="${x(i)+3}" y="${H-6}" font-size="12" fill="#9aa8bd">${MES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}</text>`}}
+  if(S.show.o)bins.forEach(b=>{if(!b.o)return;const xa=x(b.a)+1,w=Math.max(1,x(b.b+1)-x(b.a)-2),yy=y(b.o),h=T+ph-yy,r=Math.min(4,w/2,h);
+    g+=`<path d="M${xa},${T+ph}V${yy+r}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}V${T+ph}Z" fill="var(--o)" opacity=".85"/>`});
+  const mid=b=>(x(b.a)+x(b.b+1))/2;
+  const line=(k,c,dash)=>{const pts=bins.filter(b=>b[k]!=null);if(!pts.length)return;g+=`<polyline fill="none" stroke="${c}" stroke-width="2" ${dash?'stroke-dasharray="5 3"':''} stroke-linejoin="round" points="${pts.map(b=>mid(b)+','+y(b[k])).join(' ')}"/>`;
+    if(S.gr==='w')pts.forEach(b=>{if(b[k]>0)g+=`<circle cx="${mid(b)}" cy="${y(b[k])}" r="3.5" fill="${c}" stroke="#18233a" stroke-width="2"/>`})};
+  if(S.show.p)line('p','var(--p)');if(S.show.r)line('r','var(--r)');
+  if(cut>=0){const xc=x(cut+1);g+=`<line x1="${xc}" x2="${xc}" y1="${T}" y2="${T+ph}" stroke="#eef2f7" stroke-dasharray="2 3"/><text x="${xc+4}" y="${T+14}" font-size="12" fill="#eef2f7">corte ${fds(dt(cut))}</text>`}
+  g+=`<line id="hx" x1="0" x2="0" y1="${T}" y2="${T+ph}" stroke="#eef2f7" opacity="0"/>`;
+  svg.innerHTML=g;
+  const un=S.met==='ef'?(S.gr==='w'?' (pico)':''):' Hh',dg=S.met==='hh'?1:0;
+  svg.onpointermove=e=>{const rc=svg.getBoundingClientRect(),px=e.clientX-rc.left;if(px<L||px>W-R)return hide();
+    const i=Math.min(N-1,Math.floor((px-L)/pw*N)),b=bins.find(b=>i>=b.a&&i<=b.b);if(!b)return hide();
+    const hx=$('hx');hx.setAttribute('x1',mid(b));hx.setAttribute('x2',mid(b));hx.setAttribute('opacity',.4);
+    const t=$('t1');t.innerHTML=`<b>${b.a===b.b?fd(dt(b.a)):fds(dt(b.a))+' a '+fds(dt(b.b))}</b><div class="note">${esc(phaseOf(b.a))}</div>`+
+      [['o','Orçado'],['p','Plan'],['r','Real']].map(([k,n])=>`<div class="rw"><span><span class="sw" style="background:var(--${k})"></span> ${n}${un}</span><span>${b[k]==null?'–':nf(b[k],dg)}</span></div>`).join('');
+    t.style.opacity=1;const tw=t.offsetWidth;t.style.left=Math.max(0,Math.min(W-tw,mid(b)+12>W-tw?mid(b)-tw-12:mid(b)+12))+'px';t.style.top=T+'px'};
+  const hide=()=>{$('t1').style.opacity=0;const hx=$('hx');if(hx)hx.setAttribute('opacity',0)};svg.onpointerleave=hide;
+  const ttl=S.met==='ef'?'Efetivo':'Homem-hora';$('h1t').textContent=`${ttl} ${S.gr==='w'?'semanal':'diário'}: Orçado x Plan x Real`;
+  $('h1s').textContent=(S.met==='ef'?(S.gr==='w'?'Pico diário de pessoas em cada semana':'Pessoas por dia'):(S.gr==='w'?'Hh somado em cada semana':'Hh por dia'))+'. Faixas de fundo marcam as fases da parada.';
+}
+function curve(){
+  const svg=$('s2'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const A=agg(sel()),acc=a=>{let s=0;return a.map(v=>s+=v)},o=acc(A.ho),p=acc(A.hp),r=acc(A.hr).slice(0,cut+1);
+  const sm=W<520,L=sm?44:60,R=10,T=12,B=26,pw=W-L-R,ph=H-T-B,vmax=nice(Math.max(1,o[N-1],p[N-1])*1.02,4);
+  const x=i=>L+(i+.5)/N*pw,y=v=>T+ph-v/vmax*ph;let g='';
+  for(let j=0;j<=4;j++){const v=vmax*j/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3851"/><text x="${L-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="#9aa8bd">${v>=1e3?nf(v/1e3)+' mil':nf(v)}</text>`}
+  for(let i=0;i<N;i++){const d=dt(i);if(d.getDate()===1&&d.getMonth()%2===0)g+=`<text x="${x(i)}" y="${H-6}" font-size="12" fill="#9aa8bd">${MES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}</text>`}
+  const pl=(a,c)=>a.length?`<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`:'';
+  g+=pl(o,'var(--o)')+pl(p,'var(--p)')+pl(r,'var(--r)');
+  const lb=(a,c,n)=>{if(!a.length)return'';const i=a.length-1;return`<text x="${Math.min(x(i)-4,W-R-4)}" y="${y(a[i])-6}" font-size="12" text-anchor="end" fill="#eef2f7">${n} ${nf(a[i])}</text>`};
+  g+=lb(o,'','Orçado')+(p[N-1]>o[N-1]*0.06?lb(p,'','Plan'):'');
+  g+=`<line id="hx2" y1="${T}" y2="${T+ph}" stroke="#eef2f7" opacity="0"/>`;svg.innerHTML=g;
+  svg.onpointermove=e=>{const rc=svg.getBoundingClientRect(),i=Math.max(0,Math.min(N-1,Math.floor((e.clientX-rc.left-L)/pw*N)));const h=$('hx2');h.setAttribute('x1',x(i));h.setAttribute('x2',x(i));h.setAttribute('opacity',.4);
+    const t=$('t2');t.innerHTML=`<b>${fd(dt(i))}</b>`+[['o','Orçado',o[i]],['p','Plan',p[i]],['r','Real',i<=cut?r[i]:null]].map(([k,n,v])=>`<div class="rw"><span><span class="sw" style="background:var(--${k})"></span> ${n}</span><span>${v==null?'–':nf(v,1)} Hh</span></div>`).join('');
+    t.style.opacity=1;const tw=t.offsetWidth;t.style.left=Math.max(0,Math.min(W-tw,x(i)+12>W-tw?x(i)-tw-12:x(i)+12))+'px';t.style.top=T+'px'};
+  svg.onpointerleave=()=>{$('t2').style.opacity=0;$('hx2').setAttribute('opacity',0)};
+}
+function tables(){
+  const A=agg(sel());
+  const row=(n,a,b)=>{const[po]=mx(A.o,a,b),[pp]=mx(A.p,a,b);return`<tr><td>${n}</td><td>${nf(po)}</td><td>${nf(pp)}</td><td>${nf(sum(A.ho,a,b))}</td><td>${nf(sum(A.hp,a,b),1)}</td><td>${a<=cut?nf(sum(A.hr,a,Math.min(b,cut)),1):'–'}</td></tr>`};
+  const hd=f=>`<thead><tr><th>${f}</th><th>Pico orç.</th><th>Pico plan</th><th>Hh orçado</th><th>Hh plan</th><th>Hh real</th></tr></thead>`;
+  $('tPh').innerHTML=hd('Fase')+'<tbody>'+PH.map(p=>row(`${esc(p.n)}<div class="note">${fds(dt(p.a))} a ${fds(dt(p.b))} · ${p.b-p.a+1} dias</div>`,p.a,p.b)).join('')+'</tbody>';
+  const ms=[];for(let i=0;i<N;i++){const d=dt(i),k=d.getFullYear()*12+d.getMonth();if(!ms.length||ms[ms.length-1].k!==k)ms.push({k,a:i,b:i,n:MES[d.getMonth()]+'/'+d.getFullYear()});else ms[ms.length-1].b=i}
+  $('tMo').innerHTML=hd('Mês')+'<tbody>'+ms.map(m=>row(m.n,m.a,m.b)).join('')+`</tbody><tfoot>${row('<b>Total</b>',0,N-1).replace('<tr>','<tr style="font-weight:600">')}</tfoot>`;
+  $('tMo').querySelectorAll('th').forEach(t=>t.style.cursor='default');$('tPh').querySelectorAll('th').forEach(t=>t.style.cursor='default');
+  const fs=FS.filter(f=>S.tipo==='ALL'||f.t===S.tipo).slice();
+  const k=S.sort.k,dr=S.sort.d;fs.sort((a,b)=>(typeof a[k]==='string'?a[k].localeCompare(b[k]):(a[k]-b[k]))*dr||a.f.localeCompare(b.f));
+  const top=Math.max(1,...fs.map(f=>Math.max(f.po,f.pp)));
+  const cols=[['f','Função'],['t','Tipo'],['po','Pico orç.'],['pp','Pico plan'],['dp','Δ efetivo'],['ho','Hh orçado'],['hp','Hh plan'],['dh','Δ Hh'],['hr','Hh real'],['ad','Aderência']];
+  const dc=(v,dg)=>`<td class="${v>0.05?'up':v<-0.05?'dn':''}">${Math.abs(v)<0.05?'0':sg(v,dg)}</td>`;
+  $('tFn').innerHTML=`<thead><tr>${cols.map(([c,n])=>`<th tabindex="0" data-k="${c}" aria-sort="${k===c?(dr>0?'ascending':'descending'):'none'}">${n}${k===c?(dr>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    fs.map(f=>`<tr tabindex="0" data-i="${f.i}" class="${f.i===S.func?'sel ':''}${f.over?'over':''}"><td>${esc(f.f)}${f.over?'<span class="flag">▲ acima</span>':''}</td><td><span class="tag">${esc(f.t)}</span></td><td><span class="bar hide-sm" style="width:${Math.round(f.po/top*70)}px;margin-right:6px"></span>${nf(f.po)}</td><td>${nf(f.pp)}</td>${dc(f.dp,0)}<td>${nf(f.ho)}</td><td>${nf(f.hp)}</td>${dc(f.dh,1)}<td>${nf(f.hr,1)}</td><td>${f.ad<0?'–':pf(f.ad)}</td></tr>`).join('')+'</tbody>';
+}
+function header(){
+  const A=agg(F),Ho=sum(A.ho),Hp=sum(A.hp),Hpc=cut>=0?sum(A.hp,0,cut):0,Hr=cut>=0?sum(A.hr,0,cut):0,[po,pi]=mx(A.o),[pp,ppi]=mx(A.p),ov=FS.filter(f=>f.over),sem=FS.filter(f=>!f.pp);
+  $('title').textContent=`Plan prevê pico de ${nf(pp)} pessoas e ${nf(Hp)} Hh, ${pf(Hp/Ho)} do orçado; ${ov.length} funções passam do orçado`;
+  $('lede').textContent=`O orçamento prevê pico de ${nf(po)} pessoas em ${fd(dt(pi))} e ${nf(Ho)} Hh. O planejamento chega a ${nf(pp)} pessoas em ${fd(dt(ppi))} e ${nf(Hp)} Hh (${sg(Hp-Ho)} Hh). Até o corte de ${cut>=0?fd(dt(cut)):'–'}, o Real soma ${nf(Hr,1)} Hh contra ${nf(Hpc,1)} Hh planejados (aderência de ${pf(Hpc?Hr/Hpc:null)}).`+(sem.length?` Sem Plan lançado: ${sem.map(f=>f.f.toLowerCase()).join(', ')}.`:'');
+}
+function render(){kpis(agg(sel()));resumo();hist();curve();tables()}
+function seg(id,key){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(key==='tipo'){S.func=-1;fillFunc()}render()})}
+function fillFunc(){$('fFunc').innerHTML='<option value="-1">Todas as funções</option>'+F.filter(f=>S.tipo==='ALL'||f.t===S.tipo).map(f=>`<option value="${f.i}" ${f.i===S.func?'selected':''}>${esc(f.f)}</option>`).join('')}
+seg('fTipo','tipo');seg('fMet','met');seg('fGr','gr');
+$('fFunc').addEventListener('change',e=>{S.func=+e.target.value;render()});
+document.querySelectorAll('.leg input').forEach(c=>c.addEventListener('change',()=>{S.show[c.dataset.s]=c.checked;hist()}));
+const tf=$('tFn');
+const pick=tr=>{const i=+tr.dataset.i;S.func=S.func===i?-1:i;fillFunc();render();$('f1').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'})};
+const srt=th=>{const k=th.dataset.k;S.sort=S.sort.k===k?{k,d:-S.sort.d}:{k,d:k==='f'||k==='t'?1:-1};tables()};
+$('alL').addEventListener('click',e=>{const c=e.target.closest('.ai');if(c)pick(c)});
+$('alL').addEventListener('keydown',e=>{const c=e.target.closest('.ai');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(c)}});
+tf.addEventListener('click',e=>{const th=e.target.closest('th');if(th)return srt(th);const tr=e.target.closest('tbody tr');if(tr)pick(tr)});
+tf.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const th=e.target.closest('th'),tr=e.target.closest('tbody tr');if(th||tr){e.preventDefault();th?srt(th):pick(tr)}});
+fillFunc();header();render();
+const ro1=new ResizeObserver(()=>hist());ro1.observe($('s1'));
+const ro2=new ResizeObserver(()=>curve());ro2.observe($('s2'));
+}
+</script>
+</body>
+</html>
